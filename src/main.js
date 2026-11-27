@@ -61,13 +61,17 @@ function Sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Certification setup
+// Certification setup: returns the HTTPS settings (only needed in prod).
+// Set CERT_DIR in .env, e.g. CERT_DIR=/etc/letsencrypt/live/yourdomain.lt
 function Certification() {
-    // HTTPS certificate settings (TODO)
-    const settings = {
-        key: fs.readFileSync('/etc/letsencrypt/live/.../privkey.pem', 'utf8'),
-        cert: fs.readFileSync('/etc/letsencrypt/live/.../cert.pem', 'utf8'),
-        ca: fs.readFileSync('/etc/letsencrypt/live/.../chain.pem', 'utf8')
+    const certDir = process.env.CERT_DIR;
+    if (!certDir)
+        throw new Error('CERT_DIR must be set when ENV=prod');
+
+    return {
+        key: fs.readFileSync(path.join(certDir, 'privkey.pem'), 'utf8'),
+        cert: fs.readFileSync(path.join(certDir, 'cert.pem'), 'utf8'),
+        ca: fs.readFileSync(path.join(certDir, 'chain.pem'), 'utf8')
     };
 }
 
@@ -125,7 +129,7 @@ function Routing() {
 }
 
 // HTTP/HTTPS server launching
-function StartServer() {
+function StartServer(settings) {
     switch (env) {
         case "dev":
             // Run HTTP server
@@ -164,12 +168,12 @@ async function Main() {
     while (retries < process.env.MAX_RETRIES) {
         try {
             // Run all setup functions
-            //Certification();
+            const settings = env === 'prod' ? Certification() : null;
             Middleware();
             Routing();
 
             // Start the HTTP/HTTPS server
-            StartServer();
+            StartServer(settings);
 
             // Exit server
             break;
